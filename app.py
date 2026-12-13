@@ -2,10 +2,12 @@ import numpy as np
 import torch
 import torch.nn as nn
 from PIL import Image
-import gradio as gr
+import streamlit as st
+
+st.set_page_config(page_title="SRCNN (ECCV 2014) — Süper Çözünürlük", layout="wide")
 
 SCALE = 3
-device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+device = torch.device("cpu")
 
 class SRCNN(nn.Module):
     def __init__(self, n1=64, n2=32):
@@ -21,9 +23,14 @@ class SRCNN(nn.Module):
         x = self.relu2(self.conv2(x))
         return self.conv3(x)
 
-model = SRCNN(n1=64, n2=32).to(device)
-model.load_state_dict(torch.load("srcnn_915_n32.pth", map_location=device))
-model.eval()
+@st.cache_resource
+def load_model():
+    m = SRCNN(n1=64, n2=32).to(device)
+    m.load_state_dict(torch.load("srcnn_915_n32.pth", map_location=device))
+    m.eval()
+    return m
+
+model = load_model()
 
 def rgb_to_ycbcr_channels(img: Image.Image):
     arr = np.array(img.convert("RGB"), dtype=np.float32)
@@ -44,20 +51,17 @@ def ycbcr_to_rgb(y_norm: np.ndarray, cb: np.ndarray, cr: np.ndarray) -> Image.Im
     return Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8))
 
 def super_resolve(input_img: Image.Image, simulate_downscale: bool):
-    if input_img is None:
-        return None, None
-    
     img = input_img.convert("RGB")
+    if max(img.size) > 600:
+        img.thumbnail((600, 600), Image.BICUBIC)
     w, h = img.size
 
     if simulate_downscale:
-        # Ödev değerlendirmesi için: önce x3 küçültüp sonra x3 büyütme simülasyonu
         w_crop, h_crop = w - (w % SCALE), h - (h % SCALE)
         img_hr = img.crop((0, 0, w_crop, h_crop))
         img_lr = img_hr.resize((w_crop // SCALE, h_crop // SCALE), Image.BICUBIC)
         bicubic_img = img_lr.resize((w_crop, h_crop), Image.BICUBIC)
     else:
-        # Doğrudan x3 süper çözünürlük büyütme
         bicubic_img = img.resize((w * SCALE, h * SCALE), Image.BICUBIC)
 
     y_in, cb_in, cr_in = rgb_to_ycbcr_channels(bicubic_img)
@@ -69,26 +73,30 @@ def super_resolve(input_img: Image.Image, simulate_downscale: bool):
     srcnn_img = ycbcr_to_rgb(y_out, cb_in, cr_in)
     return bicubic_img, srcnn_img
 
-demo = gr.Interface(
-    fn=super_resolve,
-    inputs=[
-        gr.Image(type="pil", label="Girdi Görüntüsü Yükle"),
-        gr.Checkbox(
-            value=True,
-            label="Önce ×3 küçültüp tekrar büyüt (Makale/Test simülasyonu)"
-        ),
-    ],
-    outputs=[
-        gr.Image(type="pil", label="Taban Çizgisi: Klasik Bikübik Ara Değerleme (×3)"),
-        gr.Image(type="pil", label="Model Çıktısı: SRCNN (9-1-5, ×3)"),
-    ],
-    title="SRCNN (ECCV 2014) — Tek Görüntü Süper Çözünürlük (×3)",
-    description=(
-        "Dong ve diğ. (ECCV 2014) SRCNN (9-1-5) modelinin PyTorch yeniden üretimi. "
-        "Yalnızca çıkarım (inference) modunda çalışır ve yüklenen görüntüler sunucuda saklanmaz."
-    ),
-    flagging_mode="never"  # Yüklenen görüntülerin sunucuda saklanmasını engeller
+st.title("SRCNN (ECCV 2014) — Tek Görüntü Süper Çözünürlük (×3)")
+st.markdown(
+    "Dong ve diğ. (ECCV 2014) **SRCNN (9-1-5, n₂=32)** modelinin PyTorch yeniden üretimi. "
+    "Yalnızca çıkarım (inference) modunda çalışır ve yüklenen görüntüler sunucuda saklanmaz."
 )
+
+uploaded_file = st.file_uploader("Girdi Görüntüsü Yükle (PNG, JPG, BMP)", type=["png", "jpg", "jpeg", "bmp"])
+simulate_downscale = st.checkbox(
+    "Önce ×3 küçültüp tekrar büyüt (Makale/Test simülasyonu)",
+    value=True
+)
+
+if uploaded_file is not None:
+    input_img = Image.open(uploaded_file)
+    with st.spinner("Görüntü işleniyor..."):
+        bicubic_img, srcnn_img = super_resolve(input_img, simulate_downscale)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        st.subheader("Taban Çizgisi: Klasik Bikübik Ara Değerleme (×3)")
+        st.image(bicubic_img, use_container_width=True)
+    with col2:
+        st.subheader("Model Çıktısı: SRCNN (9-1-5, ×3)")
+        st.image(srcnn_img, use_container_width=True)
 
 if __name__ == "__main__":
     demo.launch()
