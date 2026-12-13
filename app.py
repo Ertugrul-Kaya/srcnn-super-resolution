@@ -98,5 +98,4 @@ if uploaded_file is not None:
         st.subheader("Model Çıktısı: SRCNN (9-1-5, ×3)")
         st.image(srcnn_img, use_container_width=True)
 
-if __name__ == "__main__":
-    demo.launch()
+
