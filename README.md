@@ -63,7 +63,7 @@ Sıfırdan yeniden eğitim yapmadan doğrudan değerlendirme veya web arayüzün
 Taban çizgisi (Bikübik $\times 3$), standart SRCNN (`9-1-5, n2=32`) ve ablasyon (`9-1-5, n2=16`) modellerini eğitip Set5 üzerindeki görüntü bazlı ve ortalama PSNR/SSIM karşılaştırma tablosunu tek komutla üretmek için:
 
 ```bash
-python train_eval.py
+python srcnn_yeniden_uretim.py
 ```
 
 Web arayüzünü yerel bilgisayarda başlatmak için (kök dizinde `srcnn_915_n32.pth` bulunmalıdır):
