@@ -12,7 +12,7 @@ Bu depo, Dong ve diğ. (ECCV 2014) tarafından önerilen **Learning a Deep Convo
 ```text
 srcnn-super-resolution/
 ├── README.md           # Kurulum, veri/ağırlık bağlantıları ve çalıştırma talimatları
-├── train_eval.py       # Taban çizgisi, SRCNN (n2=32) ve Ablasyon (n2=16) eğitim/değerlendirme betiği
+├── srcnn_yeniden_uretim.py  # Taban çizgisi, SRCNN (n2=32) ve Ablasyon (n2=16) eğitim/değerlendirme betiği
 ├── app.py              # Streamlit web arayüzü (yalnızca çıkarım / inference)
 └── requirements.txt    # Gerekli Python kütüphaneleri
 ```
